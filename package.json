@@ -1,0 +1,87 @@
+{
+  "name": "@evumi/better-auth-berth",
+  "version": "0.1.0",
+  "description": "Run better-auth on Berth: libSQL / bun:sqlite databases, Berth KV secondary storage, Worker handlers and S3.",
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/evumi/better-auth-berth.git"
+  },
+  "keywords": [
+    "better-auth",
+    "berth",
+    "libsql",
+    "sqlite",
+    "bun",
+    "valkey",
+    "worker"
+  ],
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./libsql": {
+      "types": "./dist/libsql.d.ts",
+      "default": "./dist/libsql.js"
+    },
+    "./drizzle": {
+      "types": "./dist/drizzle.d.ts",
+      "default": "./dist/drizzle.js"
+    },
+    "./bun": {
+      "types": "./dist/bun.d.ts",
+      "default": "./dist/bun.js"
+    },
+    "./s3": {
+      "types": "./dist/s3.d.ts",
+      "default": "./dist/s3.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "bun test",
+    "prepublishOnly": "bun run typecheck && bun run build"
+  },
+  "peerDependencies": {
+    "better-auth": "^1.7.0",
+    "@libsql/client": ">=0.14.0",
+    "@libsql/kysely-libsql": ">=0.4.0",
+    "drizzle-orm": ">=0.44.0"
+  },
+  "peerDependenciesMeta": {
+    "@libsql/client": {
+      "optional": true
+    },
+    "@libsql/kysely-libsql": {
+      "optional": true
+    },
+    "drizzle-orm": {
+      "optional": true
+    }
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "devDependencies": {
+    "@libsql/client": "^0.18.0",
+    "@libsql/kysely-libsql": "^0.4.1",
+    "@types/bun": "^1.4.4",
+    "better-auth": "^1.7.14",
+    "drizzle-orm": "^0.45.4",
+    "kysely": "^0.29.7",
+    "typescript": "^5.9"
+  }
+}

@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # Lowest supported peer version and the latest release.
+        better-auth: ['1.7.0', 'latest']
+    env:
+      BERTH_TEST_KV_URL: redis://env-test:test-password@127.0.0.1:6379/0
+      BERTH_TEST_KV_PREFIX: 'e:test:'
+      BERTH_TEST_LIBSQL_URL: http://127.0.0.1:8080
+    steps:
+      - uses: actions/checkout@v5
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.3
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+
+      # Same images Berth runs. The KV user gets Berth's environment ACL
+      # (internal/panel/capabilities/valkey.go userRules) so a denied command fails here.
+      - name: Start Valkey and sqld
+        run: |
+          docker run -d --name valkey -p 6379:6379 valkey/valkey:9.0.6-alpine
+          docker run -d --name sqld -p 8080:8080 ghcr.io/tursodatabase/libsql-server:v0.24.33
+          for i in $(seq 1 30); do docker exec valkey valkey-cli ping >/dev/null 2>&1 && break; sleep 1; done
+          docker exec valkey valkey-cli ACL SETUSER env-test reset on '>test-password' '~e:test:*' resetchannels '&e:test:*' \
+            +@all -@admin -@dangerous -keys -scan -randomkey -dbsize -pubsub -function '-script|flush' '-script|kill' \
+            -acl -config -debug -shutdown -module -flushall -flushdb -swapdb -monitor \
+            '-memory|doctor' '-memory|stats' '-memory|malloc-stats' '-memory|purge' '-client|list' '-client|kill'
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8080/health >/dev/null 2>&1 && break; sleep 1; done
+
+      - run: bun install --frozen-lockfile
+      - name: Use better-auth ${{ matrix.better-auth }}
+        run: bun add -d better-auth@${{ matrix.better-auth }}
+      - run: bun run typecheck
+      - run: bun test
+      - run: bun run build
+      - name: Main entry loads on Node without Bun
+        run: node --input-type=module -e "await import('./dist/index.js')"

@@ -1,0 +1,58 @@
+# Publishes to npm when a tag v<version> is pushed; the tag must equal package.json's version.
+# Secret: NPM_TOKEN (an npm automation token with publish rights on the @evumi scope).
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.3
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          registry-url: https://registry.npmjs.org
+
+      - name: Tag matches package.json
+        run: |
+          version=$(node -p "require('./package.json').version")
+          test "v$version" = "$GITHUB_REF_NAME" || { echo "tag $GITHUB_REF_NAME does not match package.json $version"; exit 1; }
+
+      - run: bun install --frozen-lockfile
+      - run: bun run typecheck
+      - run: bun test
+      - run: bun run build
+
+      # Prereleases (1.2.0-beta.1) go to the "next" dist-tag so `latest` never moves to them.
+      # Add --provenance and `id-token: write` once the repository is public; npm refuses
+      # provenance from private repositories.
+      - name: Publish
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          test -n "$NODE_AUTH_TOKEN" || { echo "NPM_TOKEN secret is not set"; exit 1; }
+          version=$(node -p "require('./package.json').version")
+          if npm view "@evumi/better-auth-berth@$version" version >/dev/null 2>&1; then
+            echo "$version is already published"; exit 0
+          fi
+          case "$version" in *-*) tag=next ;; *) tag=latest ;; esac
+          npm publish --access public --tag "$tag" --ignore-scripts
+
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --generate-notes --verify-tag $([[ "$GITHUB_REF_NAME" == *-* ]] && echo --prerelease)
