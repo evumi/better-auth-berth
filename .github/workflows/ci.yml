@@ -26,7 +26,7 @@ jobs:
       BERTH_TEST_KV_PREFIX: 'e:test:'
       BERTH_TEST_LIBSQL_URL: http://127.0.0.1:8080
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.3

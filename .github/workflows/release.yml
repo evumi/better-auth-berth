@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: write
+  id-token: write
 
 concurrency:
   group: release-${{ github.ref }}
@@ -18,7 +19,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.3
@@ -38,8 +39,6 @@ jobs:
       - run: bun run build
 
       # Prereleases (1.2.0-beta.1) go to the "next" dist-tag so `latest` never moves to them.
-      # Add --provenance and `id-token: write` once the repository is public; npm refuses
-      # provenance from private repositories.
       - name: Publish
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
@@ -50,7 +49,7 @@ jobs:
             echo "$version is already published"; exit 0
           fi
           case "$version" in *-*) tag=next ;; *) tag=latest ;; esac
-          npm publish --access public --tag "$tag" --ignore-scripts
+          npm publish --access public --provenance --tag "$tag" --ignore-scripts
 
       - name: GitHub release
         env:
